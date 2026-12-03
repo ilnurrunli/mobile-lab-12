@@ -38,3 +38,11 @@ The API never says how many people exist or when the list ends. Random User can 
 The same idea applies on the wire: `inc=name,location,email,login,dob,phone,id,picture,nat` asks the server not to send `registered`, `cell` and `gender` at all. `login` is included only because the uuid lives there.
 
 **T6 — failures → `ApiException`** (`lib/data/people_api.dart`): timeout after 10 s → "The server took too long to answer…"; `http.ClientException` (no network, DNS failure) → "Could not reach the server…"; status ≠ 200 → "The server answered 503…"; `FormatException` from `jsonDecode` → "The server sent something that is not valid data."; an `error` key → "The service is having trouble: down"; a body that decodes but has the wrong shape (`TypeError`/`FormatException` inside `fromJson`) → "…a shape this app cannot read."
+
+## Part 3 — questions
+
+**Retry keeps the seed and pull to refresh changes it. Why is that the right behaviour for each?**
+Retry answers "that request failed, please do it again". The user expects the list they were looking at (or about to see) to come back, so it must be the same seed. Otherwise a flaky connection would quietly replace people they had already scrolled past, and any page they had loaded would no longer match. `PeopleError` carries the seed that failed for exactly this reason. Pull to refresh answers "show me something new". Same seed + page 1 would return the same 20 people, so refresh would look broken. A new seed (`DateTime.now().millisecondsSinceEpoch`) gives a new random set and resets paging to page 1 of that seed.
+
+**Lab 11 needed a second request for details and this lab does not. What in the two APIs explains the difference?**
+DummyJSON (Lab 11) is a store of records with numeric ids and an endpoint per record (`/users/{id}`). The list could be trimmed to a few fields and the full record fetched on demand. randomuser.me stores nothing. People are generated from seed + page, there is no "get one person by id" endpoint, and every list item already is the complete person (name, location, coordinates, dob, picture, ...). So the details screen just receives the `Person` object from the list. A second request would not even be possible: asking again means regenerating the whole page.
