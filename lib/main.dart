@@ -2,8 +2,10 @@ import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'cubit/favourites_cubit.dart';
 import 'cubit/people_cubit.dart';
 import 'cubit/settings_cubit.dart';
+import 'data/favourites_db.dart';
 import 'data/people_api.dart';
 import 'data/settings_store.dart';
 import 'screens/people_screen.dart';
@@ -11,14 +13,25 @@ import 'screens/people_screen.dart';
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   final prefs = await SharedPreferences.getInstance();
-  runApp(PeopleBookApp(settings: SettingsStore(prefs), api: PeopleApi()));
+  final favourites = await FavouritesDb.open();
+  runApp(PeopleBookApp(
+    settings: SettingsStore(prefs),
+    api: PeopleApi(),
+    favourites: favourites,
+  ));
 }
 
 class PeopleBookApp extends StatelessWidget {
-  const PeopleBookApp({super.key, required this.settings, required this.api});
+  const PeopleBookApp({
+    super.key,
+    required this.settings,
+    required this.api,
+    required this.favourites,
+  });
 
   final SettingsStore settings;
   final PeopleApi api;
+  final FavouritesDb favourites;
 
   @override
   Widget build(BuildContext context) {
@@ -26,6 +39,7 @@ class PeopleBookApp extends StatelessWidget {
       providers: [
         RepositoryProvider.value(value: api),
         RepositoryProvider.value(value: settings),
+        RepositoryProvider.value(value: favourites),
       ],
       child: MultiBlocProvider(
         providers: [
@@ -34,6 +48,7 @@ class PeopleBookApp extends StatelessWidget {
             create: (context) =>
                 PeopleCubit(context.read<PeopleApi>(), context.read<SettingsStore>())..load(),
           ),
+          BlocProvider(create: (context) => FavouritesCubit(context.read<FavouritesDb>())..load()),
         ],
         child: BlocListener<SettingsCubit, Settings>(
           // Page size, nationalities or a reset (new seed) reload the list.

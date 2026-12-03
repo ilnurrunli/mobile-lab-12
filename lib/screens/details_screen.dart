@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../models/person.dart';
+import '../widgets/favourite_star.dart';
 import '../widgets/person_avatar.dart';
 
 /// Everything comes from the [Person] that the list already loaded:
@@ -14,7 +15,10 @@ class DetailsScreen extends StatelessWidget {
   Widget build(BuildContext context) {
     final text = Theme.of(context).textTheme;
     return Scaffold(
-      appBar: AppBar(title: Text(person.firstName)),
+      appBar: AppBar(
+        title: Text(person.firstName),
+        actions: [FavouriteStar(person: person)],
+      ),
       body: ListView(
         padding: const EdgeInsets.symmetric(vertical: 24),
         children: [
