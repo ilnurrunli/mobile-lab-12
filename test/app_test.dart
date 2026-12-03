@@ -1,9 +1,11 @@
+import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
+import 'package:people_book/data/dummy_json_api.dart';
 import 'package:people_book/data/favourites_db.dart';
 import 'package:people_book/data/people_api.dart';
 import 'package:people_book/data/settings_store.dart';
@@ -27,12 +29,25 @@ void main() {
     }),
   );
 
+  final posted = <Map<String, dynamic>>[];
+  final dummyJson = DummyJsonApi(
+    client: MockClient((request) async {
+      posted.add(jsonDecode(request.body) as Map<String, dynamic>);
+      return http.Response(jsonEncode({'id': 209, ...posted.last}), 201);
+    }),
+  );
+
   Future<FavouritesDb> openDb() =>
       FavouritesDb.open(factory: databaseFactoryFfiNoIsolate, path: dbPath);
 
   Future<Widget> buildApp(WidgetTester tester, FavouritesDb db) async {
     final prefs = await SharedPreferences.getInstance();
-    return PeopleBookApp(settings: SettingsStore(prefs), api: api, favourites: db);
+    return PeopleBookApp(
+      settings: SettingsStore(prefs),
+      api: api,
+      favourites: db,
+      dummyJson: dummyJson,
+    );
   }
 
   setUpAll(sqfliteFfiInit);
@@ -75,6 +90,12 @@ void main() {
     await tester.tap(find.text('Save'));
     await tester.pumpAndSettle();
     expect(find.text('Met at the lab'), findsOneWidget);
+    // Stretch 4: POST to DummyJSON and show the id it returns.
+    await tester.tap(find.text('Send to DummyJSON'));
+    await tester.pumpAndSettle();
+    expect(find.text('DummyJSON answered id 209'), findsOneWidget);
+    expect(posted.single['firstName'], 'Douglas');
+    expect(posted.single['address']['postalCode'], '20672');
     await tester.scrollUntilVisible(find.text('87.3217, -113.9607'), 200);
     expect(find.text('25 Dec 1974'), findsOneWidget);
     await tester.pageBack();

@@ -5,6 +5,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'cubit/favourites_cubit.dart';
 import 'cubit/people_cubit.dart';
 import 'cubit/settings_cubit.dart';
+import 'data/dummy_json_api.dart';
 import 'data/favourites_db.dart';
 import 'data/people_api.dart';
 import 'data/settings_store.dart';
@@ -18,6 +19,7 @@ Future<void> main() async {
     settings: SettingsStore(prefs),
     api: PeopleApi(),
     favourites: favourites,
+    dummyJson: DummyJsonApi(),
   ));
 }
 
@@ -27,11 +29,13 @@ class PeopleBookApp extends StatelessWidget {
     required this.settings,
     required this.api,
     required this.favourites,
+    required this.dummyJson,
   });
 
   final SettingsStore settings;
   final PeopleApi api;
   final FavouritesDb favourites;
+  final DummyJsonApi dummyJson;
 
   @override
   Widget build(BuildContext context) {
@@ -40,6 +44,7 @@ class PeopleBookApp extends StatelessWidget {
         RepositoryProvider.value(value: api),
         RepositoryProvider.value(value: settings),
         RepositoryProvider.value(value: favourites),
+        RepositoryProvider.value(value: dummyJson),
       ],
       child: MultiBlocProvider(
         providers: [

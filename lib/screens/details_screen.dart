@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
 import '../cubit/favourites_cubit.dart';
+import '../cubit/upload_cubit.dart';
+import '../data/dummy_json_api.dart';
 import '../models/person.dart';
 import '../widgets/favourite_star.dart';
 import '../widgets/person_avatar.dart';
@@ -30,6 +32,10 @@ class DetailsScreen extends StatelessWidget {
           Text(person.nat, style: text.labelLarge, textAlign: TextAlign.center),
           const SizedBox(height: 16),
           _NoteTile(person: person),
+          BlocProvider(
+            create: (context) => UploadCubit(context.read<DummyJsonApi>()),
+            child: _SendTile(person: person),
+          ),
           ListTile(
             leading: const Icon(Icons.email_outlined),
             title: Text(person.email),
@@ -98,6 +104,59 @@ class _NoteTile extends StatelessWidget {
               if (result != null) await cubit.updateNote(person.uuid, result);
             },
           ),
+        );
+      },
+    );
+  }
+}
+
+/// Stretch goal 4: POST this favourite to DummyJSON and show the id it gives.
+class _SendTile extends StatelessWidget {
+  const _SendTile({required this.person});
+
+  final Person person;
+
+  @override
+  Widget build(BuildContext context) {
+    final saved = context.select<FavouritesCubit, bool>(
+      (cubit) => switch (cubit.state) {
+        FavouritesLoaded state => state.isFavourite(person.uuid),
+        _ => false,
+      },
+    );
+    if (!saved) return const SizedBox.shrink();
+    return BlocBuilder<UploadCubit, UploadState>(
+      builder: (context, state) {
+        void send() => context.read<UploadCubit>().send(person);
+        return Card(
+          margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
+          child: switch (state) {
+            UploadIdle() => ListTile(
+                leading: const Icon(Icons.cloud_upload_outlined),
+                title: const Text('Send to DummyJSON'),
+                subtitle: const Text('POST /users/add with this person as JSON'),
+                onTap: send,
+              ),
+            UploadSending() => const ListTile(
+                leading: Icon(Icons.cloud_upload_outlined),
+                title: Text('Sending…'),
+                trailing: SizedBox.square(
+                  dimension: 20,
+                  child: CircularProgressIndicator(strokeWidth: 2),
+                ),
+              ),
+            UploadSent(:final id) => ListTile(
+                leading: const Icon(Icons.cloud_done_outlined),
+                title: Text('DummyJSON answered id $id'),
+                subtitle: Text('Not really stored: GET /users/$id answers 404'),
+              ),
+            UploadFailed(:final message) => ListTile(
+                leading: const Icon(Icons.error_outline),
+                title: Text(message),
+                subtitle: const Text('Tap to try again'),
+                onTap: send,
+              ),
+          },
         );
       },
     );
