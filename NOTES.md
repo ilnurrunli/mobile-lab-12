@@ -24,3 +24,17 @@ No. `?results=3&seed=lab12&gender=female` returned exactly the same people as wi
 
 **Look at `info`. There is no `total`. What does that mean for a Load more button?**
 The API never says how many people exist or when the list ends. Random User can generate people for any seed and page, so there is no last page. A Load more button cannot be disabled by `page * results >= total`. It stays available and simply asks for `page + 1` with the same seed. The UI shows how many people are loaded ("Load more (40 shown)") instead of "40 of N". The state has to keep the seed and the page number itself, because the server does not keep any cursor for us.
+
+## Part 2 — questions
+
+**`coordinates.latitude` arrives as `"-69.8246"`. What happens with `as double`? What is the right call?**
+`as double` is a cast, not a conversion. The value is a `String`, so it throws at runtime: `type 'String' is not a subtype of type 'double' in type cast`. Every person fails to parse. The right call is `double.parse(value)` (or `double.tryParse` when a fallback is wanted). `Person._toDouble` accepts both a `num` and a `String`, so the model also survives if the API ever sends a real number. A string that is not a number throws `FormatException`, and `PeopleApi` turns that into an `ApiException`.
+
+**The response also contains `login.password` and its hashes. Your model ignores them. Why is ignoring every key you do not need the right default?**
+- *Safety:* whatever the model holds can end up in the SQLite file, logs or crash reports. A password and its md5/sha hashes must never be stored on the phone, even fake ones.
+- *Robustness:* every key you read is a key that can break you when it is renamed, becomes `null` or changes type (like `postcode`). Keys you never read cannot crash `fromJson`, and new keys the API adds later are ignored automatically.
+- *Simplicity:* the flat `Person` maps 1:1 onto a table row. Unused fields would be extra columns, extra migrations and extra memory for nothing.
+
+The same idea applies on the wire: `inc=name,location,email,login,dob,phone,id,picture,nat` asks the server not to send `registered`, `cell` and `gender` at all. `login` is included only because the uuid lives there.
+
+**T6 — failures → `ApiException`** (`lib/data/people_api.dart`): timeout after 10 s → "The server took too long to answer…"; `http.ClientException` (no network, DNS failure) → "Could not reach the server…"; status ≠ 200 → "The server answered 503…"; `FormatException` from `jsonDecode` → "The server sent something that is not valid data."; an `error` key → "The service is having trouble: down"; a body that decodes but has the wrong shape (`TypeError`/`FormatException` inside `fromJson`) → "…a shape this app cannot read."
