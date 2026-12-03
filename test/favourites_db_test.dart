@@ -112,4 +112,18 @@ void main() {
     expect(cached.map((p) => p.uuid), [people[2].uuid, people[1].uuid]);
     expect(await db.count(), 0, reason: 'the cache is not the favourites table');
   });
+
+  test('statistics come from SQL: favourites per nationality and the average age', () async {
+    expect((await db.stats()).averageAge, isNull);
+
+    for (final p in people) {
+      await db.add(p);
+    }
+    final ages = people.map((p) => p.age);
+    final stats = await db.stats();
+
+    expect(stats.averageAge, closeTo(ages.reduce((a, b) => a + b) / ages.length, 1e-9));
+    expect(stats.perNationality.map((g) => g.count).reduce((a, b) => a + b), 3);
+    expect(stats.perNationality.map((g) => g.nat), containsAll(['US', 'BR', 'IR']));
+  });
 }

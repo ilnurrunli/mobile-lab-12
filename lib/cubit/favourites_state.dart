@@ -1,3 +1,4 @@
+import '../models/favourite_stats.dart';
 import '../models/person.dart';
 
 sealed class FavouritesState {
@@ -19,6 +20,7 @@ final class FavouritesLoaded extends FavouritesState {
     required this.all,
     required this.count,
     this.query = '',
+    this.stats = FavouriteStats.empty,
   }) : uuids = {for (final p in all) p.uuid};
 
   /// What the favourites screen shows: every favourite, or the search result.
@@ -35,6 +37,9 @@ final class FavouritesLoaded extends FavouritesState {
 
   final String query;
 
+  /// Per nationality and average age, from SQL (stretch goal 2).
+  final FavouriteStats stats;
+
   bool isFavourite(String uuid) => uuids.contains(uuid);
 
   String? noteFor(String uuid) {
@@ -50,5 +55,6 @@ final class FavouritesLoaded extends FavouritesState {
         all: all.where((p) => p.uuid != uuid).toList(),
         count: count - 1,
         query: query,
+        stats: stats,
       );
 }

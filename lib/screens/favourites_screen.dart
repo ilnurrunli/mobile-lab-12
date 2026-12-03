@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
 import '../cubit/favourites_cubit.dart';
+import '../models/favourite_stats.dart';
 import '../widgets/person_tile.dart';
 import 'people_screen.dart' show openDetails;
 
@@ -45,6 +46,7 @@ class _FavouritesScreenState extends State<FavouritesScreen> {
           FavouritesError(:final message) => Center(child: Text(message)),
           FavouritesLoaded() => Column(
               children: [
+                if (state.count > 0) _StatsCard(stats: state.stats),
                 Padding(
                   padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
                   child: TextField(
@@ -72,6 +74,51 @@ class _FavouritesScreenState extends State<FavouritesScreen> {
               ],
             ),
         },
+      ),
+    );
+  }
+}
+
+class _StatsCard extends StatelessWidget {
+  const _StatsCard({required this.stats});
+
+  final FavouriteStats stats;
+
+  @override
+  Widget build(BuildContext context) {
+    final text = Theme.of(context).textTheme;
+    final average = stats.averageAge;
+    return Card(
+      margin: const EdgeInsets.fromLTRB(16, 8, 16, 0),
+      child: Padding(
+        padding: const EdgeInsets.all(12),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                const Icon(Icons.insights_outlined, size: 20),
+                const SizedBox(width: 8),
+                Text('Statistics', style: text.titleSmall),
+                const Spacer(),
+                if (average != null)
+                  Text('Average age ${average.toStringAsFixed(1)}', style: text.bodyMedium),
+              ],
+            ),
+            const SizedBox(height: 8),
+            Wrap(
+              spacing: 6,
+              runSpacing: 6,
+              children: [
+                for (final group in stats.perNationality)
+                  Chip(
+                    label: Text('${group.nat} ${group.count}'),
+                    visualDensity: VisualDensity.compact,
+                  ),
+              ],
+            ),
+          ],
+        ),
       ),
     );
   }

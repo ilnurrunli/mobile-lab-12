@@ -18,8 +18,15 @@ class FavouritesCubit extends Cubit<FavouritesState> {
       final all = await _db.all();
       final people = _query.trim().isEmpty ? all : await _db.search(_query);
       final count = await _db.count();
+      final stats = await _db.stats();
       if (isClosed) return;
-      emit(FavouritesLoaded(people: people, all: all, count: count, query: _query));
+      emit(FavouritesLoaded(
+        people: people,
+        all: all,
+        count: count,
+        query: _query,
+        stats: stats,
+      ));
     } on DatabaseException catch (e) {
       if (!isClosed) emit(FavouritesError('Could not read favourites: $e'));
     }

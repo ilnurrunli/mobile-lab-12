@@ -1,6 +1,7 @@
 import 'package:path/path.dart';
 import 'package:sqflite/sqflite.dart';
 
+import '../models/favourite_stats.dart';
 import '../models/person.dart';
 
 /// The only class that touches SQLite. Every value goes through `?`.
@@ -124,6 +125,20 @@ class FavouritesDb {
       orderBy: 'saved_at DESC',
     );
     return rows.map(Person.fromMap).toList();
+  }
+
+  /// Favourites per nationality and the average age, both done by SQL.
+  Future<FavouriteStats> stats() async {
+    final groups = await _db.rawQuery(
+      'SELECT nat, COUNT(*) AS count FROM $_table GROUP BY nat ORDER BY count DESC, nat',
+    );
+    final average = await _db.rawQuery('SELECT AVG(age) AS average_age FROM $_table');
+    return FavouriteStats(
+      perNationality: [
+        for (final row in groups) (nat: row['nat'] as String, count: row['count'] as int),
+      ],
+      averageAge: (average.first['average_age'] as num?)?.toDouble(),
+    );
   }
 
   /// An empty note is stored as NULL.

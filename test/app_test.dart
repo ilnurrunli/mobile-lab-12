@@ -85,6 +85,8 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Favourites (2)'), findsOneWidget);
     expect(find.textContaining('“Met at the lab”'), findsOneWidget);
+    expect(find.text('Average age 59.0'), findsOneWidget); // (51 + 67) / 2 from SQL
+    expect(find.text('US 1'), findsOneWidget);
     await tester.enterText(find.byType(TextField), 'ibra');
     await tester.pumpAndSettle();
     expect(find.text('Douglas Cruz'), findsNothing);
