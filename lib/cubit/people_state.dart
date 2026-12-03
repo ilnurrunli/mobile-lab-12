@@ -9,11 +9,8 @@ final class PeopleLoading extends PeopleState {
 }
 
 final class PeopleError extends PeopleState {
-  const PeopleError(this.message, {required this.seed});
+  const PeopleError(this.message);
   final String message;
-
-  /// The seed that failed, so Retry asks for the same people again.
-  final String seed;
 }
 
 final class PeopleLoaded extends PeopleState {

@@ -46,3 +46,33 @@ Retry answers "that request failed, please do it again". The user expects the li
 
 **Lab 11 needed a second request for details and this lab does not. What in the two APIs explains the difference?**
 DummyJSON (Lab 11) is a store of records with numeric ids and an endpoint per record (`/users/{id}`). The list could be trimmed to a few fields and the full record fetched on demand. randomuser.me stores nothing. People are generated from seed + page, there is no "get one person by id" endpoint, and every list item already is the complete person (name, location, coordinates, dob, picture, ...). So the details screen just receives the `Person` object from the list. A second request would not even be possible: asking again means regenerating the whole page.
+
+## Part 4 — questions
+
+**Sort these into belongs in shared_preferences or does not, with one reason each.**
+
+| Value | shared_preferences? | Reason |
+|---|---|---|
+| The theme | **Belongs** | One `bool`, needed synchronously before the first frame (it is read in `main()` before `runApp`). |
+| A login token | **Does not** | shared_preferences is a plain, unencrypted file (XML on Android, a plist on iOS). Anyone with a backup or a rooted phone can read it. Use the Keychain/Keystore, e.g. `flutter_secure_storage`. |
+| 500 favourite people | **Does not** | Structured records that we sort, search and count. Preferences have no queries, the whole file is loaded into memory at start-up, and each change rewrites the whole file. That is a job for SQLite. |
+| The last seed | **Belongs** | One short `String`, needed at start-up to show the same people again. |
+
+**Misspell the key in one getter only. Does the compiler complain? What does the user see?**
+No. A key is just a `String`, so `'page_sise'` compiles fine. The setter still writes `page_size`, but the getter reads a key nobody ever writes, gets `null` and falls back to the default. The user picks 50 people per page and the list reloads with 20 again. The chip jumps back, and after a restart the setting is "forgotten". There is no error anywhere. With `static const _kPageSize` used by both the getter and the setter, a typo would be in one place and still match on both sides.
+
+**With Device Explorer in Android Studio, find the file where your values are stored. What format is it, and what do your keys look like inside?**
+*(No Android device/emulator was available on this machine. Path and format below come from the `shared_preferences_android` 2.5.5 source this project uses. Confirm on the phone.)*
+`/data/data/com.lab12.people_book/shared_prefs/FlutterSharedPreferences.xml`. It is a plain XML file. The classic `SharedPreferences` class prefixes every key with `flutter.`, a Dart `int` is stored as a `long`, and a `List<String>` becomes a string with a fixed marker followed by JSON:
+```xml
+<map>
+    <boolean name="flutter.dark_mode" value="true" />
+    <long name="flutter.page_size" value="50" />
+    <string name="flutter.seed">1764745123456</string>
+    <string name="flutter.nationalities">VGhpcyBpcyB0aGUgcHJlZml4IGZvciBhIGxpc3Qu![&quot;gb&quot;,&quot;nl&quot;]</string>
+</map>
+```
+(The marker is base64 for "This is the prefix for a list.") On iOS the same keys go to `Library/Preferences/com.lab12.peopleBook.plist` (NSUserDefaults).
+
+**Uninstall the app and install it again. What happened to the settings?**
+They are gone. Uninstalling deletes the app's data directory, including `shared_prefs/`. The app starts in light mode with 20 per page and all nationalities. A new seed is created, so the list shows different people. (Exception: Android Auto Backup is on by default, `allowBackup`. If a cloud backup already ran, Android can restore the file on reinstall.)

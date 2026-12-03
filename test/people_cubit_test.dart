@@ -6,6 +6,8 @@ import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:people_book/cubit/people_cubit.dart';
 import 'package:people_book/data/people_api.dart';
+import 'package:people_book/data/settings_store.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 PeopleApi fixtureApi() => PeopleApi(
       client: MockClient(
@@ -14,9 +16,16 @@ PeopleApi fixtureApi() => PeopleApi(
     );
 
 void main() {
+  late SettingsStore settings;
+
+  setUp(() async {
+    SharedPreferences.setMockInitialValues({'seed': 'lab12', 'page_size': 3});
+    settings = SettingsStore(await SharedPreferences.getInstance());
+  });
+
   blocTest<PeopleCubit, PeopleState>(
     'load() gives PeopleLoading then PeopleLoaded',
-    build: () => PeopleCubit(fixtureApi()),
+    build: () => PeopleCubit(fixtureApi(), settings),
     act: (cubit) => cubit.load(),
     expect: () => [isA<PeopleLoading>(), isA<PeopleLoaded>()],
   );
@@ -29,9 +38,9 @@ void main() {
         requested.add(request.url);
         return http.Response.bytes(File('test/fixtures/people.json').readAsBytesSync(), 200);
       }),
-    )),
+    ), settings),
     act: (cubit) async {
-      await cubit.load(seed: 'lab12');
+      await cubit.load();
       await cubit.loadMore();
     },
     expect: () => [
@@ -43,6 +52,15 @@ void main() {
     verify: (_) {
       expect(requested.last.queryParameters['page'], '2');
       expect(requested.last.queryParameters['seed'], 'lab12');
+      expect(requested.last.queryParameters['results'], '3');
     },
+  );
+
+  blocTest<PeopleCubit, PeopleState>(
+    'refresh() saves a new seed and loads with it',
+    build: () => PeopleCubit(fixtureApi(), settings),
+    act: (cubit) => cubit.refresh(),
+    expect: () => [isA<PeopleLoading>(), isA<PeopleLoaded>()],
+    verify: (_) => expect(settings.seed, isNot('lab12')),
   );
 }
