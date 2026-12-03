@@ -100,6 +100,8 @@ void main() {
     await tester.pumpWidget(await buildApp(tester, reopened!));
     await tester.pumpAndSettle();
     expect(requests.last.queryParameters['seed'], firstSeed);
+    expect(find.text('Offline: showing 3 saved people'), findsOneWidget);
+    expect(find.text('Douglas Cruz'), findsOneWidget);
 
     await tester.tap(find.text('Favourites'));
     await tester.pumpAndSettle();

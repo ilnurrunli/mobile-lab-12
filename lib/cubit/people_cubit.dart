@@ -1,15 +1,21 @@
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:sqflite/sqflite.dart' show DatabaseException;
 
+import '../data/favourites_db.dart';
 import '../data/people_api.dart';
+import '../models/person.dart';
 import '../data/settings_store.dart';
 import 'people_state.dart';
 
 export 'people_state.dart';
 
 class PeopleCubit extends Cubit<PeopleState> {
-  PeopleCubit(this._api, this._settings) : super(const PeopleLoading());
+  PeopleCubit(this._api, this._settings, [this._cache]) : super(const PeopleLoading());
   final PeopleApi _api;
   final SettingsStore _settings;
+
+  /// Where the last list from the network is kept for offline use.
+  final FavouritesDb? _cache;
 
   /// seed + page size + nationalities the current list was loaded with.
   String? _loadedWith;
@@ -35,8 +41,30 @@ class PeopleCubit extends Cubit<PeopleState> {
       );
       if (isClosed || generation != _generation) return;
       emit(PeopleLoaded(page.people, seed: page.seed, page: page.page));
+      await _saveOfflineCopy(page.people);
     } on ApiException catch (e) {
-      if (!isClosed && generation == _generation) emit(PeopleError(e.message));
+      if (isClosed || generation != _generation) return;
+      final cached = await _readOfflineCopy();
+      if (isClosed || generation != _generation) return;
+      emit(cached.isEmpty
+          ? PeopleError(e.message)
+          : PeopleLoaded(cached, seed: _settings.seed, page: 0, offline: true));
+    }
+  }
+
+  Future<void> _saveOfflineCopy(List<Person> people) async {
+    try {
+      await _cache?.saveCachedPeople(people);
+    } on DatabaseException {
+      // The offline copy is a bonus; the list on screen is already fine.
+    }
+  }
+
+  Future<List<Person>> _readOfflineCopy() async {
+    try {
+      return await _cache?.cachedPeople() ?? const [];
+    } on DatabaseException {
+      return const [];
     }
   }
 
@@ -55,7 +83,7 @@ class PeopleCubit extends Cubit<PeopleState> {
 
   Future<void> loadMore() async {
     final current = state;
-    if (current is! PeopleLoaded || current.loadingMore) return;
+    if (current is! PeopleLoaded || current.loadingMore || current.offline) return;
     final generation = _generation;
     emit(PeopleLoaded(current.people, seed: current.seed, page: current.page, loadingMore: true));
     try {
@@ -66,7 +94,9 @@ class PeopleCubit extends Cubit<PeopleState> {
         nats: _settings.nationalities,
       );
       if (isClosed || generation != _generation) return;
-      emit(PeopleLoaded([...current.people, ...next.people], seed: current.seed, page: next.page));
+      final people = [...current.people, ...next.people];
+      emit(PeopleLoaded(people, seed: current.seed, page: next.page));
+      await _saveOfflineCopy(people);
     } on ApiException catch (e) {
       if (!isClosed && generation == _generation) {
         emit(PeopleLoaded(current.people,

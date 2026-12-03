@@ -67,7 +67,7 @@ void main() {
     expect(await db.search('%'), isEmpty);
   });
 
-  test('a version 1 file is upgraded to version 2 without losing rows', () async {
+  test('a version 1 file is upgraded to the current version without losing rows', () async {
     final dir = await Directory.systemTemp.createTemp('people_book_test');
     final path = '${dir.path}/people_book.db';
     addTearDown(() => dir.delete(recursive: true));
@@ -100,5 +100,16 @@ void main() {
     final saved = (await upgraded.all()).single;
     expect(saved.uuid, person.uuid);
     expect(saved.note, 'Met at the lab');
+    expect(await upgraded.cachedPeople(), isEmpty); // version 3 table exists too
+  });
+
+  test('the offline copy is replaced as a whole and keeps the order', () async {
+    await db.saveCachedPeople(people);
+    expect((await db.cachedPeople()).map((p) => p.uuid), people.map((p) => p.uuid));
+
+    await db.saveCachedPeople(people.reversed.take(2).toList());
+    final cached = await db.cachedPeople();
+    expect(cached.map((p) => p.uuid), [people[2].uuid, people[1].uuid]);
+    expect(await db.count(), 0, reason: 'the cache is not the favourites table');
   });
 }

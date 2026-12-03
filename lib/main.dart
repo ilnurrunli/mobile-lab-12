@@ -45,8 +45,11 @@ class PeopleBookApp extends StatelessWidget {
         providers: [
           BlocProvider(create: (context) => SettingsCubit(context.read<SettingsStore>())),
           BlocProvider(
-            create: (context) =>
-                PeopleCubit(context.read<PeopleApi>(), context.read<SettingsStore>())..load(),
+            create: (context) => PeopleCubit(
+              context.read<PeopleApi>(),
+              context.read<SettingsStore>(),
+              context.read<FavouritesDb>(),
+            )..load(),
           ),
           BlocProvider(create: (context) => FavouritesCubit(context.read<FavouritesDb>())..load()),
         ],

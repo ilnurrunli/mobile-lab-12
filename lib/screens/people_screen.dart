@@ -62,11 +62,12 @@ class _PeopleList extends StatelessWidget {
   Widget build(BuildContext context) {
     final cubit = context.read<PeopleCubit>();
     final people = state.people;
-    return RefreshIndicator(
+    final list = RefreshIndicator(
       onRefresh: cubit.refresh,
       child: ListView.separated(
         physics: const AlwaysScrollableScrollPhysics(),
-        itemCount: people.length + 1,
+        // Offline there is no next page to ask for, so no Load more row.
+        itemCount: people.length + (state.offline ? 0 : 1),
         separatorBuilder: (_, _) => const Divider(height: 1),
         itemBuilder: (context, index) {
           if (index == people.length) {
@@ -84,6 +85,24 @@ class _PeopleList extends StatelessWidget {
           );
         },
       ),
+    );
+    if (!state.offline) return list;
+    final scheme = Theme.of(context).colorScheme;
+    return Column(
+      children: [
+        Material(
+          color: scheme.tertiaryContainer,
+          child: ListTile(
+            leading: Icon(Icons.cloud_off, color: scheme.onTertiaryContainer),
+            title: Text(
+              'Offline: showing ${people.length} saved people',
+              style: TextStyle(color: scheme.onTertiaryContainer),
+            ),
+            trailing: TextButton(onPressed: cubit.load, child: const Text('Retry')),
+          ),
+        ),
+        Expanded(child: list),
+      ],
     );
   }
 }

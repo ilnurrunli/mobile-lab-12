@@ -20,6 +20,7 @@ final class PeopleLoaded extends PeopleState {
     required this.page,
     this.loadingMore = false,
     this.loadMoreError,
+    this.offline = false,
   });
 
   final List<Person> people;
@@ -29,4 +30,8 @@ final class PeopleLoaded extends PeopleState {
 
   /// Set once when Load more failed; the list itself stays as it was.
   final String? loadMoreError;
+
+  /// True when the network failed and these people come from the offline
+  /// copy in SQLite (stretch goal 1).
+  final bool offline;
 }
