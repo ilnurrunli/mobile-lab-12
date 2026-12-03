@@ -51,7 +51,10 @@ class PeopleBookApp extends StatelessWidget {
               context.read<FavouritesDb>(),
             )..load(),
           ),
-          BlocProvider(create: (context) => FavouritesCubit(context.read<FavouritesDb>())..load()),
+          BlocProvider(
+            create: (context) =>
+                FavouritesCubit(context.read<FavouritesDb>(), context.read<SettingsStore>())..load(),
+          ),
         ],
         child: BlocListener<SettingsCubit, Settings>(
           // Page size, nationalities or a reset (new seed) reload the list.

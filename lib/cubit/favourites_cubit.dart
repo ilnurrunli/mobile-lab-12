@@ -2,14 +2,18 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:sqflite/sqflite.dart';
 
 import '../data/favourites_db.dart';
+import '../data/settings_store.dart';
 import '../models/person.dart';
 import 'favourites_state.dart';
 
 export 'favourites_state.dart';
 
 class FavouritesCubit extends Cubit<FavouritesState> {
-  FavouritesCubit(this._db) : super(const FavouritesLoading());
+  FavouritesCubit(this._db, this._settings) : super(const FavouritesLoading());
   final FavouritesDb _db;
+
+  /// Only for the recent searches list.
+  final SettingsStore _settings;
 
   String _query = '';
 
@@ -26,6 +30,7 @@ class FavouritesCubit extends Cubit<FavouritesState> {
         count: count,
         query: _query,
         stats: stats,
+        recentSearches: _settings.recentSearches,
       ));
     } on DatabaseException catch (e) {
       if (!isClosed) emit(FavouritesError('Could not read favourites: $e'));
@@ -56,8 +61,15 @@ class FavouritesCubit extends Cubit<FavouritesState> {
     await load();
   }
 
+  /// Live search while typing; not remembered.
   Future<void> search(String text) async {
     _query = text;
     await load();
+  }
+
+  /// The user submitted a search: remember it as a recent search.
+  Future<void> saveSearch(String text) async {
+    await _settings.addRecentSearch(text);
+    await search(text);
   }
 }

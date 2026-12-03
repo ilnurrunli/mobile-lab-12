@@ -41,4 +41,17 @@ void main() {
     expect(prefs.getKeys(), isEmpty);
     expect(store.pageSize, 20);
   });
+
+  test('recent searches: newest first, no duplicates, at most five', () async {
+    SharedPreferences.setMockInitialValues({});
+    final store = SettingsStore(await SharedPreferences.getInstance());
+
+    for (final text in ['ann', 'bob', 'cy', 'dee', 'eve', 'Bob', 'fay', '  ']) {
+      await store.addRecentSearch(text);
+    }
+
+    expect(store.recentSearches, ['fay', 'Bob', 'eve', 'dee', 'cy']);
+    await store.reset();
+    expect(store.recentSearches, hasLength(5), reason: 'not a setting');
+  });
 }

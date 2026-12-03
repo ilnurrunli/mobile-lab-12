@@ -12,6 +12,7 @@ class SettingsStore {
   static const _kPageSize = 'page_size';
   static const _kNationalities = 'nationalities';
   static const _kSeed = 'seed';
+  static const _kRecentSearches = 'recent_searches';
 
   static const defaultPageSize = 20;
 
@@ -37,6 +38,24 @@ class SettingsStore {
   }
 
   Future<void> setSeed(String value) => _prefs.setString(_kSeed, value);
+
+  /// The last five favourites searches, newest first (stretch goal 3).
+  /// Not a setting, so [reset] leaves it alone.
+  List<String> get recentSearches => _prefs.getStringList(_kRecentSearches) ?? const [];
+
+  /// Puts [text] first, drops an older copy of it (ignoring case), keeps five.
+  Future<List<String>> addRecentSearch(String text) async {
+    final query = text.trim();
+    if (query.isEmpty) return recentSearches;
+    final next = [
+      query,
+      ...recentSearches.where((s) => s.toLowerCase() != query.toLowerCase()),
+    ].take(maxRecentSearches).toList();
+    await _prefs.setStringList(_kRecentSearches, next);
+    return next;
+  }
+
+  static const maxRecentSearches = 5;
 
   Future<void> reset() async {
     await _prefs.remove(_kDarkMode);

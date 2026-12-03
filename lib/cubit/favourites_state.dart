@@ -21,6 +21,7 @@ final class FavouritesLoaded extends FavouritesState {
     required this.count,
     this.query = '',
     this.stats = FavouriteStats.empty,
+    this.recentSearches = const [],
   }) : uuids = {for (final p in all) p.uuid};
 
   /// What the favourites screen shows: every favourite, or the search result.
@@ -40,6 +41,9 @@ final class FavouritesLoaded extends FavouritesState {
   /// Per nationality and average age, from SQL (stretch goal 2).
   final FavouriteStats stats;
 
+  /// Last five searches from shared_preferences, newest first (stretch goal 3).
+  final List<String> recentSearches;
+
   bool isFavourite(String uuid) => uuids.contains(uuid);
 
   String? noteFor(String uuid) {
@@ -56,5 +60,6 @@ final class FavouritesLoaded extends FavouritesState {
         count: count - 1,
         query: query,
         stats: stats,
+        recentSearches: recentSearches,
       );
 }

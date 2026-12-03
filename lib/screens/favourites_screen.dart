@@ -67,13 +67,53 @@ class _FavouritesScreenState extends State<FavouritesScreen> {
                               },
                             ),
                     ),
+                    textInputAction: TextInputAction.search,
                     onChanged: cubit.search,
+                    onSubmitted: cubit.saveSearch,
                   ),
                 ),
+                if (state.recentSearches.isNotEmpty)
+                  _RecentSearches(
+                    searches: state.recentSearches,
+                    onTap: (text) {
+                      _search.text = text;
+                      cubit.saveSearch(text);
+                    },
+                  ),
                 Expanded(child: _FavouritesList(state: state)),
               ],
             ),
         },
+      ),
+    );
+  }
+}
+
+class _RecentSearches extends StatelessWidget {
+  const _RecentSearches({required this.searches, required this.onTap});
+
+  final List<String> searches;
+  final ValueChanged<String> onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return SizedBox(
+      height: 40,
+      child: ListView(
+        scrollDirection: Axis.horizontal,
+        padding: const EdgeInsets.symmetric(horizontal: 16),
+        children: [
+          for (final text in searches)
+            Padding(
+              padding: const EdgeInsets.only(right: 6),
+              child: ActionChip(
+                avatar: const Icon(Icons.history, size: 16),
+                label: Text(text),
+                visualDensity: VisualDensity.compact,
+                onPressed: () => onTap(text),
+              ),
+            ),
+        ],
       ),
     );
   }

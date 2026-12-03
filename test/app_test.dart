@@ -88,10 +88,18 @@ void main() {
     expect(find.text('Average age 59.0'), findsOneWidget); // (51 + 67) / 2 from SQL
     expect(find.text('US 1'), findsOneWidget);
     await tester.enterText(find.byType(TextField), 'ibra');
+    await tester.testTextInput.receiveAction(TextInputAction.search);
     await tester.pumpAndSettle();
     expect(find.text('Douglas Cruz'), findsNothing);
     expect(find.text('Ibralina da Mata'), findsOneWidget);
-    await tester.enterText(find.byType(TextField), '');
+    await tester.tap(find.byTooltip('Clear'));
+    await tester.pumpAndSettle();
+    expect(find.text('Douglas Cruz'), findsOneWidget);
+    // The submitted search is remembered; tapping it searches again.
+    await tester.tap(find.widgetWithText(ActionChip, 'ibra'));
+    await tester.pumpAndSettle();
+    expect(find.text('Douglas Cruz'), findsNothing);
+    await tester.tap(find.byTooltip('Clear'));
     await tester.pumpAndSettle();
 
     // Full restart with no network: same seed, favourites and note still there.
