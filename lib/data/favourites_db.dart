@@ -10,12 +10,16 @@ class FavouritesDb {
 
   static const _table = 'favourites';
 
+  /// 1: first release. 2: `note` column (T19).
+  static const version = 2;
+
   static Future<FavouritesDb> open({DatabaseFactory? factory, String? path}) async {
     final f = factory ?? databaseFactory;
     final db = await f.openDatabase(
       path ?? join(await f.getDatabasesPath(), 'people_book.db'),
       options: OpenDatabaseOptions(
-        version: 1,
+        version: version,
+        // A new install gets the newest table in one go...
         onCreate: (db, version) => db.execute('''
           CREATE TABLE $_table (
             uuid       TEXT PRIMARY KEY,
@@ -34,8 +38,16 @@ class FavouritesDb {
             latitude   REAL NOT NULL,
             longitude  REAL NOT NULL,
             id_value   TEXT,
-            saved_at   INTEGER NOT NULL
+            saved_at   INTEGER NOT NULL,
+            note       TEXT
           )'''),
+        // ...a phone that already has an older file is changed step by step,
+        // keeping every row it already holds.
+        onUpgrade: (db, oldVersion, newVersion) async {
+          if (oldVersion < 2) {
+            await db.execute('ALTER TABLE $_table ADD COLUMN note TEXT');
+          }
+        },
       ),
     );
     return FavouritesDb(db);
@@ -83,6 +95,14 @@ class FavouritesDb {
     );
     return rows.map(Person.fromMap).toList();
   }
+
+  /// An empty note is stored as NULL.
+  Future<void> updateNote(String uuid, String? note) => _db.update(
+        _table,
+        {'note': (note == null || note.trim().isEmpty) ? null : note.trim()},
+        where: 'uuid = ?',
+        whereArgs: [uuid],
+      );
 
   Future<void> close() => _db.close();
 }

@@ -44,6 +44,11 @@ class FavouritesCubit extends Cubit<FavouritesState> {
     await load();
   }
 
+  Future<void> updateNote(String uuid, String? note) async {
+    await _db.updateNote(uuid, note);
+    await load();
+  }
+
   Future<void> search(String text) async {
     _query = text;
     await load();

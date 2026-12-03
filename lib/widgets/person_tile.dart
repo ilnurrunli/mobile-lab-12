@@ -15,7 +15,13 @@ class PersonTile extends StatelessWidget {
     return ListTile(
       leading: PersonAvatar(url: person.thumbnail),
       title: Text(person.fullName, style: const TextStyle(fontWeight: FontWeight.bold)),
-      subtitle: Text('${person.city}, ${person.country} · ${person.nat}'),
+      subtitle: Text(
+        [
+          '${person.city}, ${person.country} · ${person.nat}',
+          if (person.note case final note?) '“$note”',
+        ].join('\n'),
+      ),
+      isThreeLine: person.note != null,
       trailing: trailing,
       onTap: onTap,
     );

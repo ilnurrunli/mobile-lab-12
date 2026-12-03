@@ -66,4 +66,39 @@ void main() {
     expect(await db.search("O'Brien"), isEmpty);
     expect(await db.search('%'), isEmpty);
   });
+
+  test('a version 1 file is upgraded to version 2 without losing rows', () async {
+    final dir = await Directory.systemTemp.createTemp('people_book_test');
+    final path = '${dir.path}/people_book.db';
+    addTearDown(() => dir.delete(recursive: true));
+
+    // The table exactly as Part 5 shipped it at version 1 (no note column).
+    final v1 = await databaseFactoryFfi.openDatabase(
+      path,
+      options: OpenDatabaseOptions(
+        version: 1,
+        onCreate: (db, _) => db.execute('''
+          CREATE TABLE favourites (
+            uuid TEXT PRIMARY KEY, first_name TEXT NOT NULL, last_name TEXT NOT NULL,
+            email TEXT NOT NULL, phone TEXT NOT NULL, city TEXT NOT NULL,
+            country TEXT NOT NULL, postcode TEXT NOT NULL, nat TEXT NOT NULL,
+            age INTEGER NOT NULL, thumbnail TEXT NOT NULL, picture TEXT NOT NULL,
+            birthday TEXT NOT NULL, latitude REAL NOT NULL, longitude REAL NOT NULL,
+            id_value TEXT, saved_at INTEGER NOT NULL
+          )'''),
+      ),
+    );
+    final person = people.first;
+    await v1.insert('favourites', {...person.toMap(), 'saved_at': 1});
+    await v1.close();
+
+    final upgraded = await FavouritesDb.open(factory: databaseFactoryFfi, path: path);
+    addTearDown(upgraded.close);
+
+    expect(await upgraded.count(), 1);
+    await upgraded.updateNote(person.uuid, 'Met at the lab');
+    final saved = (await upgraded.all()).single;
+    expect(saved.uuid, person.uuid);
+    expect(saved.note, 'Met at the lab');
+  });
 }

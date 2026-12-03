@@ -76,3 +76,34 @@ No. A key is just a `String`, so `'page_sise'` compiles fine. The setter still w
 
 **Uninstall the app and install it again. What happened to the settings?**
 They are gone. Uninstalling deletes the app's data directory, including `shared_prefs/`. The app starts in light mode with 20 per page and all nationalities. A new seed is created, so the list shows different people. (Exception: Android Auto Backup is on by default, `allowBackup`. If a cloud backup already ran, Android can restore the file on reinstall.)
+
+## Part 5
+
+**T16 — column types** (`lib/data/favourites_db.dart`): `birthday TEXT` (ISO-8601 in UTC, e.g. `1974-12-25T11:12:23.781Z`), `latitude REAL`, `longitude REAL`, `id_value TEXT` (nullable, no `NOT NULL`).
+*Why TEXT for the birthday:* SQLite has no date type. ISO-8601 text is readable in App Inspection, sorts chronologically as plain text, works with SQLite's `date()`/`strftime()`, and `DateTime.parse` reads it back exactly. `INTEGER` milliseconds would also work (smaller, fast to compare), but it is unreadable when you inspect the table. `saved_at` stays `INTEGER` milliseconds because it is only used for `ORDER BY`.
+
+**T19 — migration:** `FavouritesDb.version = 2`. `onCreate` has the `note` column for new installs. `onUpgrade` runs `ALTER TABLE favourites ADD COLUMN note TEXT` when `oldVersion < 2`. `test/favourites_db_test.dart` → *"a version 1 file is upgraded to version 2 without losing rows"* builds a real version-1 file, opens it with the app code, and checks that the old row is still there and can take a note.
+
+### Questions
+
+**Write `search` once with the text interpolated into the SQL string and search for `O'Brien`. What happens, and what does `whereArgs` do differently?**
+`where: "first_name LIKE '%$text%'"` turns into `LIKE '%O'Brien%'`. The apostrophe closes the string literal early, SQLite cannot parse the rest, and the query throws (sqlite3 shell, same statement: `Error: in prepare, near "Brien": syntax error`). In sqflite that is a `DatabaseException`, and the search screen breaks for anyone with an apostrophe in their name. Worse, the user's text is now *code*. Typing `x' OR 1=1 OR '` gives `LIKE '%x' OR 1=1 OR '%'`, and that returned every row when I tried it. This is SQL injection. With `where: 'first_name LIKE ?'` + `whereArgs: ['%$text%']` the statement is compiled first and the value is bound separately as data. A quote is then just a character: `search("O'Brien")` returns no rows instead of crashing (tested). Our version also escapes `%` and `_`, so they match themselves.
+
+**After T16, the app on a phone that already had the database fails with `no such column`. Why? Name two ways to fix it and say which one is acceptable for an app that real users have installed.**
+`onCreate` only runs when the database file does not exist yet. On a phone that already had `people_book.db` at version 1, the file and its old table stay as they were. Editing the `CREATE TABLE` text changes nothing there, so `INSERT`/`SELECT` with `birthday`, `latitude`, … fails (`table favourites has no column named birthday` / `no such column: birthday`).
+1. Uninstall the app, or clear its data, so the file is recreated by `onCreate`. That deletes every favourite. It is fine on a developer's phone, never for users.
+2. Raise `version` and write `onUpgrade` with `ALTER TABLE … ADD COLUMN …` for each new column (a `NOT NULL` column needs a `DEFAULT`). Existing rows are kept. **This is the only acceptable fix for real users**, and it is what T19 does for `note`.
+
+**Why does the table store the whole person and not only the uuid?**
+A uuid alone cannot be turned back into a person. randomuser.me stores nothing and has no "get by uuid" endpoint. People only exist as the output of seed + page + `inc`, and the seed changes on every pull to refresh. The favourites screen must also work in airplane mode. So the name, picture URLs, address, birthday, coordinates and so on must all be in the row. (The pictures themselves are not stored, only their URLs. Offline, the avatar falls back to the icon through `errorBuilder`.)
+
+**Open the database with App Inspection in Android Studio and run `SELECT nat, COUNT(*) FROM favourites GROUP BY nat`. Paste the result.**
+*TODO on the phone: no Android device/emulator was available on this machine.* The same SQL runs inside the app (stretch goal 2 shows it on the favourites screen). Paste the App Inspection output here, e.g.:
+```
+nat | COUNT(*)
+----+---------
+GB  | 2
+US  | 1
+```
+
+**Airplane mode / restart:** checked in `test/app_test.dart` (*"list → star → favourites with a note, then a full restart offline"*). The test rebuilds the app with a closed and reopened database file and a network that throws. Favourites, count, note, search and swipe to delete still work. **TODO:** repeat it on a real phone for the recording.
