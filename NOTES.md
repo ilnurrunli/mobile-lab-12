@@ -2,6 +2,29 @@
 
 **Student:** Ilnur Fanisovich · **Partner:** TODO
 
+## Status
+
+| Item | Pts | State |
+|---|---|---|
+| Part 1 Setup (`p1-setup`) | 5 | Done: packages, INTERNET permission, `bin/peek.dart`, `test/fixtures/people.json`, questions below |
+| Part 2 Models and API (`p2-api`) | 10 | Done: hand-written `Person`/`PeoplePage`, mixed postcode, string coordinates, null id; every failure → `ApiException` |
+| Part 3 Cubit (`p3-cubit`) | 10 | Done: list as in the figure, Retry (same seed), pull to refresh (new seed), Load more, details without a second request |
+| Part 4 shared_preferences (`p4-prefs`) | 15 | Done: four keys in `SettingsStore`, settings screen, theme/page size/nationalities/seed survive a restart, settings reload the list |
+| Part 5 SQLite (`p5-sqlite`) | 20 | Done: add/remove/search/count, favourites screen with search + swipe to delete, note through `onUpgrade` (v1 → v2) |
+| Tests | 10 | **25 tests**, none use the network or a phone (2 model, 3 API, 5 Cubit, 4 settings, 6 database, 2 DummyJSON, 3 whole-app widget tests) |
+| NOTES.md | 5 | All five checkpoint questions + inline questions of Parts 1–5 |
+| Stretch 1 Offline copy | 5 | Done (commit after `p5-sqlite`, DB **v3**: `cached_people`) |
+| Stretch 2 Statistics | 5 | Done: `GROUP BY nat` and `AVG(age)` in SQL, card on the favourites screen |
+| Stretch 3 Recent searches | 5 | Done: last five, newest first, no duplicates, tap to search again |
+| Stretch 4 POST | 5 | Done: details → *Send to DummyJSON* shows the returned id |
+| Screen recording | 5 | **TODO on a phone** (see the script at the end) |
+
+`flutter analyze`: no issues. `flutter test`: 25 tests pass.
+
+**Database versions:** `p5-sqlite` is at **version 2** (`note` added with `onUpgrade`) as Part 5 asks. Stretch goal 1 needed a second table. Changing version 2 after it was tagged would break every phone that already ran it (the lesson of T16/T19). So the cache came as **version 3** with its own `onUpgrade` step (`if (oldVersion < 3) CREATE TABLE cached_people`). A phone on v1 runs both steps, and a phone on v2 runs only the second. `test/favourites_db_test.dart` upgrades a real v1 file to the current version.
+
+**Couldn't be done on this machine** (no Android SDK, Xcode or emulator installed): the Device Explorer / App Inspection questions (answered from the plugin source and marked), the "uninstall once" step of T16, the real-airplane-mode check and the screen recording. The same flows are covered by `test/app_test.dart`.
+
 ---
 
 ## Part 1 — questions
@@ -107,3 +130,62 @@ US  | 1
 ```
 
 **Airplane mode / restart:** checked in `test/app_test.dart` (*"list → star → favourites with a note, then a full restart offline"*). The test rebuilds the app with a closed and reopened database file and a network that throws. Favourites, count, note, search and swipe to delete still work. **TODO:** repeat it on a real phone for the recording.
+
+---
+
+## Stretch goals
+
+1. **Offline copy of the list** (`FavouritesDb.saveCachedPeople` / `cachedPeople`, `PeopleCubit._saveOfflineCopy`). After every successful load or Load more, the list on screen is written to `cached_people`. That is one `batch` (a `DELETE` plus one `INSERT` per person with its `position`) inside one `transaction`, so the copy is never half old and half new. I store the whole visible list, not only the last page, because that is what the user was looking at. When `load()` fails and the copy is not empty, the Cubit emits `PeopleLoaded(offline: true)`. The screen shows a banner *"Offline: showing N saved people"* with Retry, and there is no Load more (no next page can be fetched). With no copy, the old error + Retry screen is shown. Tests: `people_cubit_test.dart` (offline group), `favourites_db_test.dart`, `app_test.dart`.
+2. **Statistics** (`FavouritesDb.stats`): `SELECT nat, COUNT(*) AS count FROM favourites GROUP BY nat ORDER BY count DESC, nat` and `SELECT AVG(age) AS average_age FROM favourites`. Both are computed by SQLite, Dart only displays them (card at the top of the favourites screen). No user input goes into these queries.
+3. **Recent searches** (`SettingsStore.recentSearches` / `addRecentSearch`, key `recent_searches`): saved when the user submits a search (keyboard search button) or taps a chip. Newest first, an older copy with the same text (any case) is removed, at most five, empty text ignored. `reset()` leaves them alone because they are not a setting.
+4. **POST request** (`DummyJsonApi.addUser`, `UploadCubit`): on the details screen of a favourite, *Send to DummyJSON* POSTs the person as JSON to `https://dummyjson.com/users/add` and shows the id. When I tried it, DummyJSON answered `201` with `"id": 209` (it has 208 users). **Why that person cannot be fetched afterwards:** DummyJSON only *simulates* writes. It validates the body, adds `id = total + 1` and echoes it back, but never saves anything. `GET https://dummyjson.com/users/209` right after the POST answered `404 {"message":"User with id '209' not found"}`. Every client that POSTs gets the same "next" id. A fake API is fine for testing a request, but the saving still has to happen on the phone (Part 5).
+
+---
+
+## Checkpoint questions
+
+**1. Trace one person from the HTTP response to a favourites row, and back onto the screen after a restart with no network.**
+
+| Step | Type | File |
+|---|---|---|
+| `http.Client.get(uri)` returns the body | `String` (JSON text) | `lib/data/people_api.dart` → `_get` |
+| `jsonDecode` | `Map<String, dynamic>` with `results` + `info` | `people_api.dart` → `_get` |
+| `PeoplePage.fromJson` → `Person.fromJson` for each item (nested `name`/`location`/`picture`/`dob` flattened, postcode `toString()`, coordinates `double.parse`) | `PeoplePage` → `List<Person>` | `lib/models/people_page.dart`, `lib/models/person.dart` |
+| `emit(PeopleLoaded(people, seed, page))` | state | `lib/cubit/people_cubit.dart` |
+| `BlocBuilder` draws a `PersonTile`, the user taps the star → `FavouritesCubit.toggle(person)` | widget → Cubit | `lib/screens/people_screen.dart`, `lib/widgets/favourite_star.dart`, `lib/cubit/favourites_cubit.dart` |
+| `person.toMap()` + `saved_at` → `db.insert('favourites', …, replace)` | `Map<String, Object?>` → SQLite row (TEXT/INTEGER/REAL columns; birthday as ISO TEXT) | `person.dart`, `lib/data/favourites_db.dart` |
+| *App closed. Restart in airplane mode.* `main()` awaits `FavouritesDb.open()` (file exists, version matches, so neither `onCreate` nor `onUpgrade` runs) | `Database` | `lib/main.dart`, `favourites_db.dart` |
+| `FavouritesCubit.load()` → `db.query('favourites', orderBy: 'saved_at DESC')` | `List<Map<String, Object?>>` rows | `favourites_db.dart` → `all()` |
+| `Person.fromMap(row)` | `Person` (with `note`) | `person.dart` |
+| `emit(FavouritesLoaded(people, all, count, stats, …))` → `BlocBuilder` → `PersonTile` | state → widget | `favourites_cubit.dart`, `lib/screens/favourites_screen.dart` |
+
+The network is not touched on the way back. Only the picture URL fails offline, and `errorBuilder` draws an icon instead.
+
+**2. Three places for data: one thing each keeps, and why it does not belong in the other two.**
+- **Network (randomuser.me):** fresh people, any number, for any seed and page. They cannot live in preferences or SQLite *ahead of time* because there are endless pages, and generating them is the server's job. The API cannot store anything back.
+- **shared_preferences:** the settings (dark mode, page size, nationalities, seed). They are a handful of small key/values needed synchronously at start-up (the first frame already has the right theme). The network cannot keep them because it is read-only and stateless. SQLite would be a whole table, a schema and an async query for four values.
+- **SQLite:** the favourites (and the offline copy of the list). They are structured records that we sort (`ORDER BY saved_at`), search (`LIKE ?`), count (`COUNT(*)`), group (`GROUP BY nat`) and change (`UPDATE … note`). Preferences have no queries and rewrite the whole file on each change. The network cannot store them and cannot return a person by uuid, and favourites must work offline.
+
+**3. What do `seed` and `page` do together, and why does the app save the seed?**
+The seed picks one endless, repeatable list of generated people, and `page` (with a fixed `results` and `inc`) picks a slice of it. Same seed + page → same people, so page 2 is really the continuation of page 1 and Load more never repeats or skips anyone. Without a seed every request is a new random set and "page 2" means nothing. The app saves the seed in shared_preferences so the list looks the same after a restart: same people, same order, and a favourite you just starred is still in the list. Pull to refresh writes a new seed, and that new list is also what comes back next time.
+
+**4. When does `onCreate` run and when does `onUpgrade` run? What does a user lose if your fix for a schema change is to reinstall the app?**
+`onCreate` runs only when the database file does not exist yet (first launch after install, or after the data was cleared). It builds the newest schema directly. `onUpgrade(db, oldVersion, newVersion)` runs when the file exists but its stored `user_version` is lower than the `version` passed to `openDatabase` (an app update). It must change the old tables step by step (`if (oldVersion < 2) …`, `if (oldVersion < 3) …`) without dropping data. If the "fix" is to reinstall, the user loses everything in the app's data directory: every favourite and its note, the offline copy, and all shared_preferences settings including the seed. Real users will not reinstall; they get the crash (`no such column`) instead.
+
+**5. Why must every value in a query go through `?`, and why are preference keys constants? Give the bug each rule prevents.**
+- **`?` with `whereArgs`:** the SQL text is compiled on its own and values are bound as data, so no character in a value can change the statement. *Bug prevented:* SQL injection and broken queries. Searching for `O'Brien` with an interpolated string fails with `near "Brien": syntax error`, and `x' OR 1=1 OR '` returns every row. (Lab rule 6: an interpolated query scores zero.)
+- **Constant keys:** a key is just a string, and the compiler cannot see a typo in it. *Bug prevented:* the silent lost setting. The setter writes `page_size`, a getter reads `page_sise`, gets `null` and returns the default, so the user's choice "does not save" and no error is ever shown. With one `static const _kPageSize` used by both getter and setter, a typo is impossible to make on only one side.
+
+---
+
+## Screen recording (TODO on a phone, under 60 s)
+
+Script that matches the checklist:
+1. List loads → scroll → **Load more**.
+2. **Settings** → toggle dark mode, pick 50 per page or a nationality → back, the list reloads.
+3. Star two people (list and details).
+4. On one favourite: **Add a note** → Save.
+5. Swipe the app away (full restart) → same theme, same people.
+6. Turn on **airplane mode**, restart → People shows the *Offline* banner. **Favourites** shows both people, the note, the statistics and search.
+
+Run it with `flutter run --release` on an Android phone or emulator and record with the emulator's screen recorder or `adb shell screenrecord /sdcard/people_book.mp4`.
